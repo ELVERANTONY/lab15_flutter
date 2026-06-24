@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show Colors, Alignment, Offset, BoxShadow, BuildContext, Color, EdgeInsets, FontWeight, MainAxisAlignment, Navigator, TextStyle, AnimatedCrossFade, CrossFadeState;
+import 'package:flutter/material.dart'
+    show Colors, AnimatedCrossFade, CrossFadeState;
 
 class FaqItemData {
   final String question;
@@ -18,20 +19,34 @@ class FaqScreen extends StatefulWidget {
 class _FaqScreenState extends State<FaqScreen> {
   final List<FaqItemData> _faqList = [
     FaqItemData(
-      question: '¿Cómo registrar un alumno?',
-      answer: 'Puedes registrar un nuevo alumno desde la sección "Registrar Alumno" en la pantalla de inicio. Completa los nombres, apellidos y fecha de nacimiento en el formulario, y presiona el botón "Guardar Alumno".',
+      question: '¿Cómo registrar un producto?',
+      answer:
+          'Desde la pantalla principal, selecciona "Registrar Producto". Completa todos los campos del formulario (nombre, descripción, precio, stock, categoría) y presiona "Guardar Producto". El producto se almacenará localmente y se sincronizará con la nube.',
     ),
     FaqItemData(
-      question: '¿Dónde veo la lista de alumnos?',
-      answer: 'Puedes ver todos los alumnos registrados desde la sección "Listar Alumnos". Allí encontrarás un buscador interactivo en tiempo real y la lista con las iniciales e información de cada alumno.',
+      question: '¿Dónde veo la lista de productos?',
+      answer:
+          'En la sección "Listar Productos" del menú principal. Puedes buscar por nombre, filtrar por categoría y ordenar por fecha, precio o nombre. Usa el menú contextual (presión prolongada) para ver detalles, editar o eliminar.',
     ),
     FaqItemData(
-      question: '¿Cómo puedo cambiar mi contraseña?',
-      answer: 'Para cambiar tus datos, ve a la sección de "Mi Perfil" desde la pantalla principal, modifica la información necesaria (Nombres, Apellidos o Fecha de Nacimiento) y guarda los cambios.',
+      question: '¿La app funciona sin internet?',
+      answer:
+          'Sí. Todos los productos se almacenan localmente en SQLite. Cuando detectes conexión a internet, la app sincronizará automáticamente los datos con la base de datos en la nube (Supabase).',
+    ),
+    FaqItemData(
+      question: '¿Cómo editar o eliminar un producto?',
+      answer:
+          'Desde la lista de productos, mantén presionado un producto para abrir el menú contextual 3D Touch. Allí verás opciones para ver detalles, editar o eliminar. También puedes eliminar desde la pantalla de detalle.',
+    ),
+    FaqItemData(
+      question: '¿Cómo visualizar el dashboard?',
+      answer:
+          'La pantalla principal muestra un dashboard con tres métricas clave: cantidad total de productos, productos con stock bajo (menos de 5 unidades) y el valor total del inventario.',
     ),
     FaqItemData(
       question: '¿Cómo cerrar sesión?',
-      answer: 'Puedes cerrar sesión de forma segura haciendo clic en la opción "Cerrar Sesión" en la pantalla principal, y luego confirmando la acción en el diálogo emergente.',
+      answer:
+          'Ve a la opción "Cerrar Sesión" en la pantalla principal y confirma la acción en el diálogo emergente. Esto cerrará tu sesión de Firebase Auth.',
     ),
   ];
 
@@ -45,10 +60,7 @@ class _FaqScreenState extends State<FaqScreen> {
         leading: CupertinoButton(
           padding: EdgeInsets.zero,
           onPressed: () => Navigator.pop(context),
-          child: const Icon(
-            CupertinoIcons.back,
-            color: Color(0xFF2B231E),
-          ),
+          child: const Icon(CupertinoIcons.back, color: Color(0xFF2B231E)),
         ),
         middle: const Text(
           'Preguntas Frecuentes',
@@ -66,13 +78,11 @@ class _FaqScreenState extends State<FaqScreen> {
           child: Column(
             children: [
               const SizedBox(height: 16),
-              // Ilustración premium auto-contenida (Personaje pensando)
               Center(
                 child: Stack(
                   alignment: Alignment.center,
                   clipBehavior: Clip.none,
                   children: [
-                    // Círculo de fondo color peach
                     Container(
                       width: 140,
                       height: 140,
@@ -88,16 +98,14 @@ class _FaqScreenState extends State<FaqScreen> {
                         ],
                       ),
                     ),
-                    // Icono central representativo estilizado
                     const Positioned(
                       bottom: 20,
                       child: Icon(
-                        CupertinoIcons.person_fill,
+                        CupertinoIcons.bag,
                         size: 90,
                         color: Color(0xFFFF7A00),
                       ),
                     ),
-                    // Burbuja de diálogo de pregunta "?"
                     Positioned(
                       top: 0,
                       right: -10,
@@ -131,7 +139,6 @@ class _FaqScreenState extends State<FaqScreen> {
                 ),
               ),
               const SizedBox(height: 36),
-              // Listado de Tiles expandibles personalizados de Cupertino
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24.0),
                 child: ListView.builder(
@@ -140,7 +147,6 @@ class _FaqScreenState extends State<FaqScreen> {
                   itemCount: _faqList.length,
                   itemBuilder: (context, index) {
                     final faq = _faqList[index];
-
                     return Container(
                       margin: const EdgeInsets.only(bottom: 16.0),
                       decoration: BoxDecoration(
@@ -171,7 +177,6 @@ class _FaqScreenState extends State<FaqScreen> {
   }
 }
 
-// Widget personalizado de expansión compatible con Cupertino
 class CupertinoExpansionTile extends StatefulWidget {
   final String title;
   final String content;
@@ -183,7 +188,8 @@ class CupertinoExpansionTile extends StatefulWidget {
   });
 
   @override
-  State<CupertinoExpansionTile> createState() => _CupertinoExpansionTileState();
+  State<CupertinoExpansionTile> createState() =>
+      _CupertinoExpansionTileState();
 }
 
 class _CupertinoExpansionTileState extends State<CupertinoExpansionTile> {
@@ -196,9 +202,7 @@ class _CupertinoExpansionTileState extends State<CupertinoExpansionTile> {
         CupertinoButton(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           onPressed: () {
-            setState(() {
-              _isExpanded = !_isExpanded;
-            });
+            setState(() => _isExpanded = !_isExpanded);
           },
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -215,8 +219,12 @@ class _CupertinoExpansionTileState extends State<CupertinoExpansionTile> {
                 ),
               ),
               Icon(
-                _isExpanded ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
-                color: _isExpanded ? const Color(0xFFFF7A00) : const Color(0xFF91857D),
+                _isExpanded
+                    ? CupertinoIcons.chevron_up
+                    : CupertinoIcons.chevron_down,
+                color: _isExpanded
+                    ? const Color(0xFFFF7A00)
+                    : const Color(0xFF91857D),
                 size: 16,
               ),
             ],
@@ -225,7 +233,8 @@ class _CupertinoExpansionTileState extends State<CupertinoExpansionTile> {
         AnimatedCrossFade(
           firstChild: const SizedBox.shrink(),
           secondChild: Padding(
-            padding: const EdgeInsets.only(left: 16.0, right: 16.0, bottom: 20.0),
+            padding: const EdgeInsets.only(
+                left: 16.0, right: 16.0, bottom: 20.0),
             child: Text(
               widget.content,
               style: const TextStyle(
@@ -236,7 +245,9 @@ class _CupertinoExpansionTileState extends State<CupertinoExpansionTile> {
               ),
             ),
           ),
-          crossFadeState: _isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+          crossFadeState: _isExpanded
+              ? CrossFadeState.showSecond
+              : CrossFadeState.showFirst,
           duration: const Duration(milliseconds: 200),
         ),
       ],

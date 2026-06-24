@@ -1,6 +1,9 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show Colors; // Usamos Colors para el blanco/transparente si es necesario, o podemos usar CupertinoColors
+import 'package:flutter/material.dart' show Colors;
+import 'package:firebase_auth/firebase_auth.dart';
 import '../widgets/header_wave.dart';
+import '../services/auth_service.dart';
+import '../services/api_service.dart';
 import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -19,6 +22,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   final FocusNode _emailFocus = FocusNode();
   final FocusNode _passwordFocus = FocusNode();
+
+  final AuthService _auth = AuthService();
+  final ApiService _api = ApiService();
 
   @override
   void initState() {
@@ -47,7 +53,8 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         actions: [
           CupertinoDialogAction(
-            child: const Text('OK', style: TextStyle(fontFamily: 'Outfit', color: Color(0xFFFF7A00))),
+            child: const Text('OK',
+                style: TextStyle(fontFamily: 'Outfit', color: Color(0xFFFF7A00))),
             onPressed: () => Navigator.pop(context),
           ),
         ],
@@ -55,30 +62,93 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  void _handleLogin() {
-    final email = _emailController.text.trim();
-    final password = _passwordController.text.trim();
+  Future<void> _handleLogin() async {
+    setState(() => _isLoading = true);
 
-    setState(() {
-      _isLoading = true;
-    });
-
-    // Simulamos carga de 1.5 segundos típica de iOS
-    Future.delayed(const Duration(milliseconds: 1500), () {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-      });
-
-      if ((email == 'admin' || email == 'admin@ejemplo.com') && password == '1234') {
-        Navigator.pushReplacement(
-          context,
-          CupertinoPageRoute(builder: (context) => const HomeScreen()),
-        );
+    try {
+      if (!ApiService.devMode) {
+        final email = _emailController.text.trim();
+        final password = _passwordController.text.trim();
+        if (email.isEmpty || password.isEmpty) {
+          _showAlertDialog('Campos vacíos', 'Ingresa tu correo y contraseña.');
+          setState(() => _isLoading = false);
+          return;
+        }
+        await _auth.signIn(email, password);
+        await _api.registerUser(email, email.split('@').first);
       } else {
-        _showAlertDialog('Error de inicio de sesión', 'Usuario o contraseña incorrectos');
+        await _api.registerUser('dev@local.dev', 'Desarrollador');
       }
-    });
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        CupertinoPageRoute(builder: (context) => const HomeScreen()),
+      );
+    } on FirebaseAuthException catch (e) {
+      String msg = 'Error al iniciar sesión';
+      if (e.code == 'user-not-found') msg = 'No existe una cuenta con este correo.';
+      else if (e.code == 'wrong-password') msg = 'Contraseña incorrecta.';
+      else if (e.code == 'invalid-email') msg = 'Correo electrónico inválido.';
+      else if (e.code == 'too-many-requests') msg = 'Demasiados intentos. Intenta más tarde.';
+      else msg = e.message ?? msg;
+      if (!mounted) return;
+      _showAlertDialog('Error de inicio de sesión', msg);
+    } catch (e) {
+      if (!mounted) return;
+      if (e is FormatException || e.toString().contains('Firebase')) {
+        _showAlertDialog('Error de Firebase', 'Firebase no configurado. Usando modo desarrollo.');
+        if (mounted) setState(() => _isLoading = false);
+        return;
+      }
+      _showAlertDialog('Error', e.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _handleRegister() async {
+    setState(() => _isLoading = true);
+
+    try {
+      if (!ApiService.devMode) {
+        final email = _emailController.text.trim();
+        final password = _passwordController.text.trim();
+        if (email.isEmpty || password.isEmpty) {
+          _showAlertDialog('Campos vacíos', 'Ingresa correo y contraseña.');
+          setState(() => _isLoading = false);
+          return;
+        }
+        if (password.length < 6) {
+          _showAlertDialog('Contraseña débil', 'Debe tener al menos 6 caracteres.');
+          setState(() => _isLoading = false);
+          return;
+        }
+        await _auth.register(email, password);
+        await _api.registerUser(email, email.split('@').first);
+      } else {
+        await _api.registerUser('dev@local.dev', 'Desarrollador');
+      }
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        CupertinoPageRoute(builder: (context) => const HomeScreen()),
+      );
+    } on FirebaseAuthException catch (e) {
+      String msg = 'Error al registrarse';
+      if (e.code == 'email-already-in-use') msg = 'Este correo ya está registrado.';
+      else if (e.code == 'invalid-email') msg = 'Correo electrónico inválido.';
+      else if (e.code == 'weak-password') msg = 'La contraseña es muy débil.';
+      else msg = e.message ?? msg;
+      if (!mounted) return;
+      _showAlertDialog('Error de registro', msg);
+    } catch (e) {
+      if (!mounted) return;
+      _showAlertDialog('Error', e.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -88,7 +158,6 @@ class _LoginScreenState extends State<LoginScreen> {
       child: SingleChildScrollView(
         child: Stack(
           children: [
-            // Onda superior naranja
             const HeaderWaveWidget(height: 280),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24.0),
@@ -96,7 +165,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   const SizedBox(height: 90),
-                  // Contenedor del Logo
                   Center(
                     child: Container(
                       padding: const EdgeInsets.all(20),
@@ -112,16 +180,15 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
                       child: const Icon(
-                        CupertinoIcons.book,
+                        CupertinoIcons.bag,
                         size: 56,
                         color: Color(0xFFFF7A00),
                       ),
                     ),
                   ),
                   const SizedBox(height: 32),
-                  // Títulos
                   const Text(
-                    'Bienvenido',
+                    'Gestor de Inventario',
                     style: TextStyle(
                       fontSize: 32,
                       fontWeight: FontWeight.bold,
@@ -140,7 +207,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 40),
-                  // Input Correo
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -158,42 +224,24 @@ class _LoginScreenState extends State<LoginScreen> {
                       focusNode: _emailFocus,
                       keyboardType: TextInputType.emailAddress,
                       placeholder: 'Correo electrónico',
-                      placeholderStyle: const TextStyle(
-                        color: Color(0xFF8C847E),
-                        fontSize: 14,
-                        fontFamily: 'Outfit',
-                      ),
+                      placeholderStyle: const TextStyle(color: Color(0xFF8C847E), fontSize: 14, fontFamily: 'Outfit'),
                       prefix: const Padding(
                         padding: EdgeInsets.only(left: 16.0),
-                        child: Icon(
-                          CupertinoIcons.person,
-                          color: Color(0xFFFF7A00),
-                          size: 22,
-                        ),
+                        child: Icon(CupertinoIcons.person, color: Color(0xFFFF7A00), size: 22),
                       ),
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 18,
-                        horizontal: 12,
-                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: _emailFocus.hasFocus
-                              ? const Color(0xFFFF7A00)
-                              : const Color(0xFFFF7A00).withOpacity(0.12),
+                          color: _emailFocus.hasFocus ? const Color(0xFFFF7A00) : const Color(0xFFFF7A00).withOpacity(0.12),
                           width: _emailFocus.hasFocus ? 1.5 : 1.0,
                         ),
                       ),
-                      style: const TextStyle(
-                        fontFamily: 'Outfit',
-                        fontSize: 15,
-                        color: Color(0xFF2B231E),
-                      ),
+                      style: const TextStyle(fontFamily: 'Outfit', fontSize: 15, color: Color(0xFF2B231E)),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  // Input Contraseña
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -211,110 +259,58 @@ class _LoginScreenState extends State<LoginScreen> {
                       focusNode: _passwordFocus,
                       obscureText: _obscureText,
                       placeholder: 'Contraseña',
-                      placeholderStyle: const TextStyle(
-                        color: Color(0xFF8C847E),
-                        fontSize: 14,
-                        fontFamily: 'Outfit',
-                      ),
+                      placeholderStyle: const TextStyle(color: Color(0xFF8C847E), fontSize: 14, fontFamily: 'Outfit'),
                       prefix: const Padding(
                         padding: EdgeInsets.only(left: 16.0),
-                        child: Icon(
-                          CupertinoIcons.lock,
-                          color: Color(0xFFFF7A00),
-                          size: 22,
-                        ),
+                        child: Icon(CupertinoIcons.lock, color: Color(0xFFFF7A00), size: 22),
                       ),
                       suffix: CupertinoButton(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
-                        onPressed: () {
-                          setState(() {
-                            _obscureText = !_obscureText;
-                          });
-                        },
+                        onPressed: () => setState(() => _obscureText = !_obscureText),
                         child: Icon(
-                          _obscureText
-                              ? CupertinoIcons.eye
-                              : CupertinoIcons.eye_slash,
-                          color: const Color(0xFFFF7A00),
-                          size: 22,
+                          _obscureText ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
+                          color: const Color(0xFFFF7A00), size: 22,
                         ),
                       ),
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 18,
-                        horizontal: 12,
-                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: _passwordFocus.hasFocus
-                              ? const Color(0xFFFF7A00)
-                              : const Color(0xFFFF7A00).withOpacity(0.12),
+                          color: _passwordFocus.hasFocus ? const Color(0xFFFF7A00) : const Color(0xFFFF7A00).withOpacity(0.12),
                           width: _passwordFocus.hasFocus ? 1.5 : 1.0,
                         ),
                       ),
-                      style: const TextStyle(
-                        fontFamily: 'Outfit',
-                        fontSize: 15,
-                        color: Color(0xFF2B231E),
-                      ),
+                      style: const TextStyle(fontFamily: 'Outfit', fontSize: 15, color: Color(0xFF2B231E)),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  // Fila Recordarme / Olvidaste contraseña
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _rememberMe = !_rememberMe;
-                          });
-                        },
+                        onTap: () => setState(() => _rememberMe = !_rememberMe),
                         child: Row(
                           children: [
                             CupertinoSwitch(
                               value: _rememberMe,
                               activeColor: const Color(0xFFFF7A00),
-                              onChanged: (value) {
-                                setState(() {
-                                  _rememberMe = value;
-                                });
-                              },
+                              onChanged: (value) => setState(() => _rememberMe = value),
                             ),
                             const SizedBox(width: 8),
-                            const Text(
-                              'Recordarme',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Color(0xFF70655E),
-                                fontFamily: 'Outfit',
-                              ),
-                            ),
+                            const Text('Recordarme', style: TextStyle(fontSize: 13, color: Color(0xFF70655E), fontFamily: 'Outfit')),
                           ],
                         ),
                       ),
                       GestureDetector(
-                        onTap: () {
-                          // Simulado
-                        },
-                        child: const Text(
-                          '¿Olvidaste tu contraseña?',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFFFF7A00),
-                            fontWeight: FontWeight.w600,
-                            fontFamily: 'Outfit',
-                          ),
-                        ),
+                        onTap: () => _showAlertDialog('Recuperar contraseña', 'Función no disponible en esta versión.'),
+                        child: const Text('¿Olvidaste tu contraseña?', style: TextStyle(fontSize: 13, color: Color(0xFFFF7A00), fontWeight: FontWeight.w600, fontFamily: 'Outfit')),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 32),
-                  // Botón Iniciar Sesión
+                  const SizedBox(height: 24),
                   SizedBox(
-                    width: double.infinity,
-                    height: 56,
+                    width: double.infinity, height: 56,
                     child: CupertinoButton(
                       padding: EdgeInsets.zero,
                       color: const Color(0xFFFF7A00),
@@ -322,28 +318,20 @@ class _LoginScreenState extends State<LoginScreen> {
                       onPressed: _isLoading ? null : _handleLogin,
                       child: _isLoading
                           ? const CupertinoActivityIndicator(color: Colors.white)
-                          : const Text(
-                              'Iniciar Sesión',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                fontFamily: 'Outfit',
-                              ),
-                            ),
+                          : const Text('Iniciar Sesión', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity, height: 56,
+                    child: CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      borderRadius: BorderRadius.circular(16),
+                      onPressed: _isLoading ? null : _handleRegister,
+                      child: const Text('Crear cuenta nueva', style: TextStyle(color: Color(0xFFFF7A00), fontSize: 15, fontWeight: FontWeight.w600, fontFamily: 'Outfit')),
                     ),
                   ),
                   const SizedBox(height: 48),
-                  // Texto inferior
-                  const Text(
-                    '¿No tienes cuenta? Contacta al administrador',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF91857D),
-                      fontFamily: 'Outfit',
-                    ),
-                  ),
-                  const SizedBox(height: 24),
                 ],
               ),
             ),
